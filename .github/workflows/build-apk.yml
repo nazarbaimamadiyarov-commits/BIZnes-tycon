@@ -1,0 +1,50 @@
+
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Android
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates ~/.config/godot build
+          if [ -d /root/.local/share/godot/export_templates/4.3.stable ]; then
+            cp -a /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/
+          fi
+          keytool -genkeypair -v \
+            -keystore /root/debug.keystore \
+            -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US"
+          JSDK="$(dirname "$(dirname "$(readlink -f "$(which javac)")")")"
+          ASDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          cat > ~/.config/godot/editor_settings-4.tres <<EOT
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/java_sdk_path = "$JSDK"
+          export/android/android_sdk_path = "$ASDK"
+          export/android/debug_keystore = "/root/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOT
+
+      - name: Import project
+        run: godot --headless --editor --path . --import
+
+      - name: Export APK
+        run: godot --headless --path . --export-debug "Android" build/biznes_tycoon.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: biznes-tycoon-apk
+          path: build/biznes_tycoon.apk
