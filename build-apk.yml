@@ -1,0 +1,42 @@
+name: APK yigish
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sozlash
+        run: |
+          mkdir -v -p ~/.local/share/godot/export_templates/ ~/.config/godot build
+          mv /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/4.3.stable || true
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore /root/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999
+          JSDK=$(dirname $(dirname $(readlink -f $(which javac))))
+          ASDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}
+          cat > ~/.config/godot/editor_settings-4.tres <<EOT
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/java_sdk_path = "$JSDK"
+          export/android/android_sdk_path = "$ASDK"
+          export/android/debug_keystore = "/root/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOT
+
+      - name: Import
+        run: godot --headless --verbose --import || true
+
+      - name: APK eksport
+        run: godot --headless --verbose --export-debug "Android" build/biznes_tycoon.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: biznes_tycoon_apk
+          path: build/biznes_tycoon.apk

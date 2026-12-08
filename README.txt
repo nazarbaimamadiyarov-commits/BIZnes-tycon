@@ -1,0 +1,1 @@
+APK shu papkaga chiqadi
