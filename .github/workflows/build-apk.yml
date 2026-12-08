@@ -20,6 +20,7 @@ jobs:
           if [ -d /root/.local/share/godot/export_templates/4.3.stable ]; then
             cp -a /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/
           fi
+          rm -f /root/debug.keystore
           keytool -genkeypair -v \
             -keystore /root/debug.keystore \
             -alias androiddebugkey \
